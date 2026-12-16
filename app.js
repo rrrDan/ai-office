@@ -227,7 +227,12 @@ function boot() {
   async function init3d() {
     const { createOffice, webglAvailable } = await import('./office3d.js');
     if (!webglAvailable()) throw new Error('no webgl');
-    office = createOffice($('viewport'), $('overlay'), { onSelect: (k) => selectBot(k, true), avatarSet });
+    // 點 3D 人物：第 1 下只顯示名牌（名字＋狀態），第 2 下顯示任務，第 3 下收起；點別人從第 1 下開始；點空白處收起。不打開資料面板
+    let tagKey = null, tagStage = 0;
+    const applyTag = () => office && office.setTagStage(tagKey, tagStage);
+    const scenePick = (k) => { if (tagKey === k && tagStage > 0) tagStage = tagStage === 1 ? 2 : 0; else { tagKey = k; tagStage = 1; } if (!tagStage) tagKey = null; applyTag(); };
+    const sceneBlank = () => { tagKey = null; tagStage = 0; applyTag(); };
+    office = createOffice($('viewport'), $('overlay'), { onSelect: scenePick, onBlank: sceneBlank, avatarSet });
     updateInsets(); office.resetView(false); office.setTheme(effectiveTheme()); window.__aiOfficeDeliver = (a, b, m) => office.deliver(a, b, m); window.__aiOfficeEnqueue = (a, b, m) => enqueueDelivery({ src: 'test', from: a, to: b, mode: m || 'auto' }); window.__aiOfficeWhere = (k) => office.where(k); window.__aiOfficeFeet = (k) => office.footProbe(k); window.__aiOfficeFootLog = (keys, o) => office.footLog(keys, o); window.__aiOfficeBody = (k) => office.bodyProbe(k); window.__aiOfficeTagBands = () => office.tagBands(); window.__aiOfficePathCheck = () => office.pathCheck(); window.__aiOfficeElev = () => office.elevState(); window.__aiOfficeRest = () => office.restState(); window.__aiOfficeRestAt = (k, id) => office.restAt(k, id);
     office.update(state);
   }
@@ -324,7 +329,7 @@ function boot() {
     card.tabIndex = 0; card.setAttribute('role', 'button');
     card.addEventListener('click', () => selectBot(key, false));
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectBot(key, false); } });
-    const av = h('div', 'avatar'); av.style.background = lookColor(state, key); av.style.setProperty('--st', sc.color);
+    const av = h('div', 'avatar' + (meta.shape ? ' shp shp-' + meta.shape : '')); av.style.background = lookColor(state, key); av.style.setProperty('--c', lookColor(state, key)); av.style.setProperty('--st', sc.color);   // 形狀照 App 設定
     const main = h('div', 'bot-main');
     const top = h('div', 'bot-top');
     top.append(h('span', 'bot-name', meta.short));

@@ -8,7 +8,9 @@ const FLOOR_H = 5.0, WALL_H = 2.5, W = 12, D = 8, SLAB = 0.26;  // 樓層錯開�
 const TOP_FLOOR = 4, GYM_FLOOR = 3;   // 4F 總管室、3F 健身房與休息空間、2F 工作區、1F 專案大廳
 const FLOOR_INFO = { 4: '4F・總管室', 3: '3F・健身房與休息空間', 2: '2F・工作區', 1: '1F・專案大廳' };
 const SEATS = {   // 辦公桌位置 [x, z]
-  nori: [0, -0.4], akara: [0.6, -0.2], una: [-3.4, 0.3],
+  nori: [0, -0.4],
+  // 1F 只有 Ume、Una 兩張桌（桌寬 1.6），左右並排在 1F 正中央；兩桌內側間距 = 2 × 桌寬 = 3.2，中心距 4.8
+  akara: [2.4, 0.0], una: [-2.4, 0.0],
   meron: [-3.5, -1.3], yuzu: [3.5, -1.3], goya: [-3.5, 1.7], ichigo: [3.5, 1.7],
 };
 const EXTRA_SEATS = [[3.6, 1.9], [3.6, -1.6], [-3.4, -2.2]];
@@ -80,7 +82,7 @@ function blobTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT_SET } = {}) {
+export function createOffice(container, overlay, { onSelect, onBlank, avatarSet = DEFAULT_SET } = {}) {
   let currentSet = avatarSet;
   let running = false, raf = 0, onScreen = true;
   const clock = new THREE.Clock();
@@ -102,7 +104,15 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x1a1830, 38, 95);
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 220);
+  // 無透視（正交）鏡頭：同樣的高度在畫面上大小一致，各層樓板到樓板的像素高度相同
+  const ORTHO_FOV = 40;   // 只用來換算取景大小，沿用原本透視鏡頭的視角
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+  let orthoHalfH = 20;   // 預設取景時畫面半高（世界單位）
+  function applyOrtho() {
+    const w = container.clientWidth || 1, h = container.clientHeight || 1, asp = w / h;
+    camera.left = -orthoHalfH * asp; camera.right = orthoHalfH * asp; camera.top = orthoHalfH; camera.bottom = -orthoHalfH;
+    camera.updateProjectionMatrix();
+  }
   const controls = new OrbitControls(camera, renderer.domElement);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.07, minDistance: 7.5, maxDistance: 75, rotateSpeed: 0.65, zoomSpeed: 0.9, enableZoom: true, panSpeed: 0.7, screenSpacePanning: true, maxPolarAngle: Math.PI * 0.485, minPolarAngle: 0.2 });
   // 縮放：一指旋轉、兩指捏合縮放（兩指同時可旋轉，不平移，避免鏡頭目標跑進建築裡）
@@ -152,6 +162,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff1dc, emissive: 0xffd9a8, emissiveIntensity: 1.6 });
   const deskLampMat = new THREE.MeshStandardMaterial({ color: 0xfff3dd, emissive: 0xffc078, emissiveIntensity: 0.2 });
   const floorLights = [];
+  const floorSigns = [];   // 各層樓層牌（手機名牌避讓用）
   const H = WALL_H;
 
   const add = (mesh, parent = scene, cast = true, recv = true) => { mesh.castShadow = cast; mesh.receiveShadow = recv; parent.add(mesh); return mesh; };
@@ -238,6 +249,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     }
     // 樓層牌
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.575), new THREE.MeshBasicMaterial({ map: signTexture(FLOOR_INFO[f]), transparent: true, toneMapped: false }));
+    floorSigns.push(sign);
     sign.position.set(-W / 2 + 2.9, y + 0.3, D / 2 + 0.1); scene.add(sign);
     // 室內暖光
     const pl = new THREE.PointLight(0xffc98f, 10, 14, 1.4); pl.position.set(0, y + 3.2, 1.2); scene.add(pl); floorLights.push(pl);
@@ -426,7 +438,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     const tail = document.createElement('span'); tail.className = 'tag-tail';
     el.append(bubble, tail);
     el.style.visibility = 'hidden';
-    el.addEventListener('click', (ev) => { ev.stopPropagation(); onSelect && onSelect(key); });
+    // 名牌不接收點擊（pointer-events: none），點名牌本身不算點那個人
     overlay.appendChild(el);
 
     const anchor = new THREE.Vector3();
@@ -463,7 +475,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     if (figures.has(key)) return figures.get(key);
     const meta = botMeta(state, key);
     if (meta.floor) { const [x, z] = SEATS[key]; return buildFigure(key, meta.floor, x, z, key === 'nori'); }
-    if (extraCount >= EXTRA_SEATS.length) return null;
+    return null;   // 1F 只放 Ume、Una 兩張桌：其他未知 bot 不再於 1F 加桌子
     const i = extraCount++;
     const [x, z] = EXTRA_SEATS[i];
     return buildFigure(key, 1, x, z, false);
@@ -926,7 +938,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
       const fig = ensureFigure(state, key); if (!fig) continue;
       const meta = botMeta(state, key);
       const hex = lookColor(state, key);
-      const shape = state.looks[key]?.shape || '';
+      const shape = meta.shape || state.looks[key]?.shape || '';   // 形狀照 App 設定（BOTS.shape）
       if (!fig.av || fig.avSet !== currentSet || (usesShape(currentSet) && shape !== fig.shape)) {
         if (fig.av) disposeAvatar(fig.av);
         fig.av = buildAvatar(currentSet, shape); fig.slot.add(fig.av.root);
@@ -943,9 +955,11 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
       fig.want = wantDesk;
       // 同事狀態「變成」working：先上樓到 Nori 座位前拿資料，再回自己的座位
       if (key !== 'nori') {
-        if (status === 'working' && !fig.seenWorking && fig.status !== '' && performance.now() - bornAt >= 4000 && !document.hidden) fig.pickup = 'pending';
+        // 只要是 working 的人（含載入時就已 working、載入後 4 秒內變成 working）都先上樓找 Nori 拿資料
+        if (status === 'working' && !fig.seenWorking && fig.pickup !== 'pending') fig.pickup = 'pending';
         fig.seenWorking = status === 'working';
       }
+      if (fig.pickup === 'pending' && status !== 'working') fig.pickup = null;   // 還沒出發就不再是 working：取消
       if (fig.pickup === 'pending' && !fig.busy && !fig.commuting) startPickup(fig);
       if (!fig.busy && !fig.commuting && wantDesk !== fig.atDesk) moveTo(fig, wantDesk);
       fig.ringMat.color.set(sc.color);
@@ -955,11 +969,24 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
       fig.nm.textContent = meta.short;
       fig.st.textContent = sc.label;
       fig.st.style.background = sc.color; fig.el.style.setProperty('--stc', sc.color);
-      fig.step.textContent = s && s.step ? s.step : (s ? '' : '這台裝置沒有更早的紀錄');
+      fig.step.textContent = s && s.step ? s.step : '目前沒有任務';   // 沒有 step 時的提示
       fig.el.dataset.status = status; fig.dirty = true;
       fig.el.setAttribute('aria-label', `${meta.name}：${sc.label}${s && s.step ? '，' + s.step : ''}`);
     }
     select(selected);
+  }
+  // 3D 名牌：預設全部隱藏；stage 1＝只顯示名字＋狀態徽章，stage 2＝再加上正在執行的任務
+  let tagKey = null, tagStage = 0, tagRelayout = false;
+  function setTagStage(key, stage) {
+    tagKey = stage ? key : null; tagStage = stage || 0;
+    for (const f of figures.values()) {
+      const on = tagStage > 0 && f.key === tagKey;
+      f.el.classList.toggle('pick1', on && tagStage === 1);
+      f.el.classList.toggle('pick2', on && tagStage === 2);
+      f.dirty = true;
+    }
+    tagRelayout = true;   // ① 切換點選階段時強制重新計算名牌排版，不沿用上一格的結果
+    start();
   }
   function select(key) { selected = key; for (const f of figures.values()) { f.el.classList.toggle('sel', f.key === key); f.dirty = true; } }
 
@@ -967,13 +994,19 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let downAt = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; cancelFly(); beginTagDrag(); });
+  let lastTouchUp = -1e9;
   renderer.domElement.addEventListener('pointerup', (e) => {
+    // 同一次觸控只算一次：觸控補送的滑鼠 pointerup（約 400 ms 內）忽略；桌機滑鼠點擊不受影響
+    const now = performance.now();
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') lastTouchUp = now;
+    else if (now - lastTouchUp < 400) { downAt = null; return; }
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects([...figures.values()].map(f => f.hit), false);
     if (hits.length && onSelect) onSelect(hits[0].object.userData.key);
+    else if (!hits.length && onBlank) onBlank();   // 點空白處
   });
 
   // ===== 鏡頭：預設取景讓三層樓完整入鏡，並以緩動飛入 =====
@@ -982,7 +1015,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     const w = container.clientWidth || 1, h = container.clientHeight || 1;
     const usableH = Math.max(120, h - insets.top - insets.bottom);
     const aspect = w / usableH;
-    const vfov = THREE.MathUtils.degToRad(camera.fov) * (usableH / h);
+    const vfov = THREE.MathUtils.degToRad(ORTHO_FOV) * (usableH / h);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
     const az = THREE.MathUtils.degToRad(aspect < 0.9 ? 15 : 24), polar = THREE.MathUtils.degToRad(66);
     const effW = (W + 3.6) * Math.cos(az) + D * Math.sin(az) - (aspect < 0.9 ? 0.9 : -0.6);
@@ -990,7 +1023,8 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     const dist = Math.max((effH / 2) / Math.tan(vfov / 2), (effW / 2) / Math.tan(hfov / 2)) + D * 0.35;
     // 依可用區域的中心偏移目標點，避免被頁首或抽屜擋住
     const shiftPx = (insets.bottom - insets.top) / 2;
-    const worldPerPx = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / h;
+    const worldPerPx = 2 * dist * Math.tan(THREE.MathUtils.degToRad(ORTHO_FOV) / 2) / h;
+    orthoHalfH = worldPerPx * h / 2; applyOrtho();
     const target = new THREE.Vector3(0, (TOP_FLOOR * FLOOR_H) / 2 - shiftPx * worldPerPx * Math.sin(polar), 0);
     const pos = new THREE.Vector3(dist * Math.sin(polar) * Math.sin(az), dist * Math.cos(polar), dist * Math.sin(polar) * Math.cos(az)).add(target);
     return { pos, target };
@@ -1001,6 +1035,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
   function resetView(animate = true) {
     beginTagDrag();
     const v = defaultView();
+    camera.zoom = 1; camera.updateProjectionMatrix();
     if (!animate) { camera.position.copy(v.pos); controls.target.copy(v.target); controls.update(); return; }
     flyTo(v);
   }
@@ -1011,6 +1046,9 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     if (!isFinite(d) || d <= 0) return;
     controls.minDistance = Math.max(7.5, d * 0.32);
     controls.maxDistance = Math.min(66, d * 1.35);
+    // 正交鏡頭的縮放改用 zoom：範圍對應原本最近約 1/3、最遠約 1.35 倍
+    controls.minZoom = 1 / 1.35;
+    controls.maxZoom = d / Math.max(7.5, d * 0.32);
   }
 
   function resize() {
@@ -1018,7 +1056,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
-    camera.aspect = w / h; camera.updateProjectionMatrix(); updateZoomLimits();
+    applyOrtho(); updateZoomLimits();
     const compact = w < 600; compactTags = compact;
     if (overlay.classList.contains('compact') !== compact) { overlay.classList.toggle('compact', compact); for (const f of figures.values()) f.dirty = true; }
   }
@@ -1044,6 +1082,17 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     vb.set(f.walker.position.x, base + 0.15, D / 2).project(camera);
     const bot = (-vb.y * 0.5 + 0.5) * h;
     return [top, bot];
+  }
+  const sv = new THREE.Vector3();
+  function floorSignRect(floor, w, h) {
+    const sign = floorSigns[floor - 1]; if (!sign) return null;
+    const hw = 1.15, hh = 0.2875; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [dx, dy] of [[-hw, -hh], [hw, -hh], [-hw, hh], [hw, hh]]) {
+      sv.set(dx, dy, 0); sign.localToWorld(sv); sv.project(camera);
+      const px = (sv.x * 0.5 + 0.5) * w, py = (-sv.y * 0.5 + 0.5) * h;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    return { x0, y0, x1, y1 };
   }
   const OCCLUSION_GAP = 3;     // 隱藏後要再顯示，聯集至少再分開 3px（此距離內視為仍被擋住，以符合準則 5）
   const DEPTH_EPS = 0.25;      // 世界座標；兩人距鏡頭差小於此值時沿用目前的前後關係，避免每幀互換
@@ -1123,6 +1172,13 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
       y1 = Math.max(minB, Math.min(maxB, y1));
       x0 = Math.round(x0 * 10) / 10;
       y1 = Math.round(y1 * 10) / 10;
+      // 手機：整個名牌（含狀態小圖示）留在畫面內，不被左右邊緣切到
+      if (compactTags) {
+        const pd = fxPad(f);
+        const lo = 4 + pd.l, hi = w - 4 - pd.r - tw;
+        if (hi >= lo) x0 = Math.max(lo, Math.min(hi, x0));
+        x0 = Math.round(x0 * 10) / 10;
+      }
       const rec = makeR(x0, y1, tw, th);
       const pad = fxPad(f);
       const dist = camPos.distanceTo(f.anchor);
@@ -1147,7 +1203,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
       if (!d) return true;
       return Math.hypot(o.rec.x0 - d.x0, o.rec.y0 - d.y0) > 0.5;
     });
-    if (camStill && !platesMoved) {
+    if (camStill && !platesMoved && !tagRelayout) {
       for (const o of on) o.want = (o.f._tagShown === true);
     } else {
       const accepted = [];
@@ -1162,8 +1218,24 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
       }
     }
 
+    tagRelayout = false;
     for (const o of items) {
-      const show = !!(o.onScreen && o.want);
+      // 預設隱藏，只顯示點選的那一位；② 被點選的人不受其他（隱藏）名牌的遮蔽判斷影響
+      const picked = tagStage > 0 && o.f.key === tagKey;
+      const show = !!o.onScreen && (picked || (!!o.want && tagStage > 0 && o.f.key === tagKey));
+      // 手機：3F 名牌不蓋住樓層牌
+      if (compactTags && show && where(o.f.key).floor === GYM_FLOOR) {
+        const sr = floorSignRect(GYM_FLOOR, w, h);
+        if (sr) {
+          const u = unionOf(o.rec, o.pad);
+          const hit = Math.min(u.x1, sr.x1) - Math.max(u.x0, sr.x0) > 0 && Math.min(u.y1, sr.y1) - Math.max(u.y0, sr.y0) > 0;
+          if (hit) {
+            const nx0 = sr.x1 + 3 + o.pad.l;
+            const pd = o.pad;
+            if (nx0 + o.tw + pd.r <= w - 4) { o.rec = makeR(Math.round(nx0 * 10) / 10, o.rec.y1, o.tw, o.th); o.uni = unionOf(o.rec, o.pad); }
+          }
+        }
+      }
       o.f._tagShown = show;
       o.f.el.style.visibility = show ? 'visible' : 'hidden';
       o.f.el.style.opacity = '';
@@ -1371,7 +1443,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     return true;
   }
   const restState = () => { const o = {}; for (const [id, k] of spotOwner) o[id] = k; return o; };
-  return { update, select, resetView, setInsets, setAvatarSet, deliver, setTheme, floorOf, where, footProbe, bodyProbe, tagBands, pathCheck, camPose, footLog: footLogCtl, elevState, restState, restAt };
+  return { update, select, resetView, setInsets, setAvatarSet, deliver, setTheme, floorOf, where, setTagStage, footProbe, bodyProbe, tagBands, pathCheck, camPose, footLog: footLogCtl, elevState, restState, restAt };
 }
 
 export function webglAvailable() {
