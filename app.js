@@ -152,7 +152,7 @@ function boot() {
 
   // ---- 送資料：示範按鈕＋從 FEED 的步驟文字推斷（不改任何格式）----
   // 名字：英文名後面不能再接英文字母（避免 Nori 撞到 Noriko 之類）；前面一定是動詞或空白。阿卡拉照中文比對
-  const NAME_SRC = BOTS.map(b => [b.key, b.key === 'akara' ? '阿卡拉(?:專案經理)?' : `${b.short}(?![A-Za-z])`]);
+  const NAME_SRC = BOTS.map(b => [b.key, b.key === 'akara' ? '(?:Ume(?![A-Za-z])|阿卡拉(?:專案經理)?)' : `${b.short}(?![A-Za-z])`]);
   // 動詞必須「緊接著」名字（中間只允許空白），例如「交 Nori 驗收」「通知 Yuzu」「轉交給 Goya」
   const VERB = '(?:轉交給?|交付給?|交件給|交辦|交給|回報給?|通知|送給|傳給|派給?|交)';
   const HANDOFF = NAME_SRC.map(([k, n]) => [k, new RegExp(VERB + '\\s*' + n, 'i')]);
