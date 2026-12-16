@@ -1,5 +1,5 @@
 // AI 辦公室：5 套角色外型（全部為本專案自製的程序化低多邊形幾何，不使用任何外部模型、圖片或商標檔）
-import * as THREE from './vendor/three/three.module.min.js';
+import * as THREE from './vendor/three/three.module.min.js?v=20261216a';
 
 export const AVATAR_SETS = [
   { id: 'mark',   name: '標記吉祥物', desc: '用各 bot 的標記形狀做成的圓潤小精靈（預設）' },

@@ -1,5 +1,5 @@
 // AI 辦公室：主程式（只讀 FEED；頻道代號從網址 # 取得，不寫在原始碼裡）
-import { BOTS, STATUS, emptyState, applyNtfy, resolveBot, normStatus, serialize, deserialize, botMeta, lookColor, allBotKeys, taipei, taipeiIso, relative, viewStatus, STALE_SEC } from './feed.js';
+import { BOTS, STATUS, emptyState, applyNtfy, resolveBot, normStatus, serialize, deserialize, botMeta, lookColor, allBotKeys, taipei, taipeiIso, relative, viewStatus, STALE_SEC } from './feed.js?v=20261216a';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -227,7 +227,7 @@ function boot() {
 
   // ---- 3D ----
   async function init3d() {
-    const { createOffice, webglAvailable } = await import('./office3d.js');
+    const { createOffice, webglAvailable } = await import('./office3d.js?v=20261216a');
     if (!webglAvailable()) throw new Error('no webgl');
     // 點 3D 人物：第 1 下只顯示名牌（名字＋狀態），第 2 下顯示任務，第 3 下收起；點別人從第 1 下開始；點空白處收起。不打開資料面板
     let tagKey = null, tagStage = 0;

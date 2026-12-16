@@ -1,8 +1,8 @@
 // AI 辦公室：3D 大樓（three.js r170；模型與貼圖皆為本專案自製的程序化幾何與畫布貼圖）
-import * as THREE from './vendor/three/three.module.min.js';
-import { OrbitControls } from './vendor/three/OrbitControls.js';
-import { BOTS, STATUS, botMeta, lookColor, viewStatus } from './feed.js';
-import { buildAvatar, tintAvatar, disposeAvatar, usesShape, DEFAULT_SET } from './avatars.js';
+import * as THREE from './vendor/three/three.module.min.js?v=20261216a';
+import { OrbitControls } from './vendor/three/OrbitControls.js?v=20261216a';
+import { BOTS, STATUS, botMeta, lookColor, viewStatus } from './feed.js?v=20261216a';
+import { buildAvatar, tintAvatar, disposeAvatar, usesShape, DEFAULT_SET } from './avatars.js?v=20261216a';
 
 const FLOOR_H = 5.0, WALL_H = 2.5, W = 12, D = 8, SLAB = 0.26;  // 樓層錯開堆疊（像剖面模型），從斜上方可看進每一層
 const TOP_FLOOR = 4, GYM_FLOOR = 3;   // 4F 總管室、3F 健身房與休息空間、2F 工作區、1F 專案大廳
