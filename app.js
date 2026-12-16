@@ -210,9 +210,11 @@ function boot() {
   $('demoBtn').addEventListener('click', async () => {
     if (!office) return;
     const keys = BOTS.map(b => b.key);
-    const from = keys[Math.floor(Math.random() * keys.length)];
-    const others = keys.filter(k => k !== from); // 寄件人以外的 5 位，平均隨機
-    const to = others[Math.floor(Math.random() * others.length)];
+    let from = keys[Math.floor(Math.random() * keys.length)];
+    const others = keys.filter(k => k !== from); // 寄件人以外的其他同事，平均隨機
+    let to = others[Math.floor(Math.random() * others.length)];
+    // 示範抽到 Nori 當寄件人：Nori 只當接收方，由對方上樓送給 Nori
+    if (from === 'nori') { from = to; to = 'nori'; }
     const fl = (k) => (office.where(k) || {}).floor || office.floorOf(k);   // 依目前所在樓層（例如在 3F 休息）
     const same = fl(to) === fl(from);
     const mode = same ? 'auto' : 'elevator';

@@ -57,11 +57,22 @@ function markOutline(shape) {
     switch (shape) {
       case 'flower': r = R * (0.8 + 0.2 * Math.cos(5 * t)); x = r * Math.sin(t); y = r * Math.cos(t); break;
       case 'clover': r = R * (0.56 + 0.44 * Math.pow(Math.abs(Math.cos(2 * (t + Math.PI / 4))), 0.55)); x = r * Math.sin(t); y = r * Math.cos(t); break;
-      case 'hexagon': {
+      case 'hex': case 'hexagon': {
         const k = Math.PI / 3, a = ((t + Math.PI / 6) % k) - k / 2; r = R * 0.9 * Math.cos(k / 2) / Math.cos(a);
         r = r * 0.86 + R * 0.9 * 0.14; x = r * Math.sin(t); y = r * Math.cos(t); break; // 角落略帶圓
       }
-      case 'star4': r = R * (0.5 + 0.5 * Math.pow(Math.abs(Math.cos(2 * t)), 2.2)) * 1.06; x = r * Math.sin(t); y = r * Math.cos(t); break;
+      case 'sparkle': case 'star4': r = R * (0.5 + 0.5 * Math.pow(Math.abs(Math.cos(2 * t)), 2.2)) * 1.06; x = r * Math.sin(t); y = r * Math.cos(t); break;
+      case 'cloud': {   // 雲朵：底部平、上方三個圓弧（程式產生，非外部素材）
+        const cx = [ -0.19, 0.0, 0.19 ], cy = [ -0.02, 0.08, -0.02 ], cr = [ 0.15, 0.21, 0.15 ];
+        const dx = Math.sin(t), dy = Math.cos(t);   // 方向（y 朝上）
+        let best = 0;
+        // 與三個圓的交點取最遠者
+        for (let j = 0; j < 3; j++) { const b = cx[j] * dx + cy[j] * dy; const disc = b * b - (cx[j] * cx[j] + cy[j] * cy[j] - cr[j] * cr[j]); if (disc > 0) best = Math.max(best, b + Math.sqrt(disc)); }
+        // 底部平底 y = -0.14
+        if (dy < -1e-6) best = Math.min(best, -0.14 / dy);
+        // 左右側邊不超出
+        x = best * dx; y = best * dy; break;
+      }
       default: { // drop：上尖下圓的水滴
         const a = 0.4; x = a * Math.sin(t) * Math.pow(Math.sin(t / 2), 1.1) * 0.95; y = a * Math.cos(t) * 0.92;
       }
@@ -82,9 +93,9 @@ function buildMark(shape) {
   const head = new THREE.Group(); head.position.y = 1.16; root.add(head);
   const body = new THREE.Group(); head.add(body);
   const m = mesh(markGeometry(shape || 'drop'), tintMat, body);
-  if (shape === 'drop' || !shape) m.rotation.z = 0; // 尖端朝上
+  if (shape === 'drop' || shape === 'teardrop' || !shape) m.rotation.z = 0; // 尖端朝上
   const frontZ = 0.2;
-  face(body, frontZ, { y: shape === 'drop' || !shape ? -0.06 : 0.0, r: 0.04, sx: 0.1 });
+  face(body, frontZ, { y: shape === 'drop' || shape === 'teardrop' || !shape ? -0.06 : 0.0, r: 0.04, sx: 0.1 });
   // 小手小腳
   const nub = memo('nub', () => new THREE.SphereGeometry(0.075, 10, 8));
   const armL = mesh(nub, tintMat, root, -0.36, 1.0, 0.12);
