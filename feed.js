@@ -7,7 +7,8 @@ export const BOTS = [
   { key: 'yuzu',   name: 'Yuzu · 桌面助理 · 排程助理',     short: 'Yuzu',   floor: 2, color: '#959595' },
   { key: 'goya',   name: 'Goya · 高階編碼專業工程',        short: 'Goya',   floor: 2, color: '#f59312' },
   { key: 'ichigo', name: 'Ichigo · 分析師',               short: 'Ichigo', floor: 2, color: '#fd690f' },
-  { key: 'akara',  name: '阿卡拉專案經理',                 short: '阿卡拉', floor: 1, color: '#1e86fc' },
+  { key: 'akara',  name: 'Ume · Aqara 專案經理',           short: 'Ume',    floor: 1, color: '#1e86fc', alias: ['阿卡拉專案經理', '阿卡拉'] },   // 原「阿卡拉專案經理」改名；舊名仍對得到
+  { key: 'una',    name: 'Una · 鄰好室架構工程師',          short: 'Una',    floor: 1, color: '#d63bb0', alias: ['Ume · 鄰好室架構工程師'] }   // 舊名「Ume · 鄰好室架構工程師」也是 Una
 ];
 
 export const STATUS = {
@@ -43,11 +44,15 @@ function firstToken(name) {
 }
 
 // 把 FEED 中的 bot 名稱對應到已知 bot；找不到就回傳 key = 'x:' + 名稱
+// 順序：完整名稱 → 完整別名 → 第一段名稱（· 之前）→ 前綴。別名一律完整比對，避免「Ume · 鄰好室架構工程師」被當成 Ume
+const normName = (v) => String(v ?? '').normalize('NFKC').trim().replace(/\s*[\u00b7\u30fb\u2022|\uff5c]\s*/g, ' \u00b7 ').replace(/\s+/g, ' ').toLowerCase();   // 只統一分隔點與空白，仍是完整名稱比對
 export function resolveBot(raw) {
   const name = String(raw ?? '').trim();
   if (!name) return null;
   const lower = name.toLowerCase();
-  for (const b of BOTS) if (b.name.toLowerCase() === lower) return b.key;
+  const full = normName(name);
+  for (const b of BOTS) if (b.name.toLowerCase() === lower || normName(b.name) === full) return b.key;
+  for (const b of BOTS) for (const al of b.alias || []) if (normName(al) === full) return b.key;
   const ft = firstToken(name);
   for (const b of BOTS) {
     const bt = firstToken(b.name);

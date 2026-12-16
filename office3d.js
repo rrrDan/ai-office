@@ -8,7 +8,7 @@ const FLOOR_H = 5.0, WALL_H = 2.5, W = 12, D = 8, SLAB = 0.26;  // 樓層錯開�
 const TOP_FLOOR = 4, GYM_FLOOR = 3;   // 4F 總管室、3F 健身房與休息空間、2F 工作區、1F 專案大廳
 const FLOOR_INFO = { 4: '4F・總管室', 3: '3F・健身房與休息空間', 2: '2F・工作區', 1: '1F・專案大廳' };
 const SEATS = {   // 辦公桌位置 [x, z]
-  nori: [0, -0.4], akara: [0.6, -0.2],
+  nori: [0, -0.4], akara: [0.6, -0.2], una: [-3.4, 0.3],
   meron: [-3.5, -1.3], yuzu: [3.5, -1.3], goya: [-3.5, 1.7], ichigo: [3.5, 1.7],
 };
 const EXTRA_SEATS = [[3.6, 1.9], [3.6, -1.6], [-3.4, -2.2]];
@@ -208,10 +208,12 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     scene.add(g);
   }
 
-  const TOP = floorY(TOP_FLOOR) + WALL_H;
+  const TOP = floorY(TOP_FLOOR) + FLOOR_H;   // 頂樓加屋頂樓板：頂樓樓高與其他樓層一致（都是 FLOOR_H）
   for (const [px, pz] of [[-W / 2 + 0.16, -D / 2 + 0.16], [W / 2 - 0.16, -D / 2 + 0.16], [-W / 2 + 0.16, D / 2 - 0.16], [W / 2 - 0.16, D / 2 - 0.16]]) box(0.3, TOP + SLAB, 0.3, pillarMat, px, (TOP - SLAB) / 2, pz);
-  for (const z of [-D / 2 + 0.16, D / 2 - 0.16]) box(W, 0.16, 0.2, pillarMat, 0, TOP, z);
-  for (const x of [-W / 2 + 0.16, W / 2 - 0.16]) box(0.2, 0.16, D, pillarMat, x, TOP, 0);
+  // 屋頂樓板（與各層樓板同樣做法）＋下方燈條
+  box(W, SLAB, D, slabMat, 0, TOP - SLAB / 2, 0);
+  box(W + 0.14, SLAB * 0.55, D + 0.14, slabEdgeMat, 0, TOP - SLAB * 0.72, 0);
+  for (const lx of [-3, 0, 3]) { const l = box(1.6, 0.04, 0.22, lampMat, lx, TOP - SLAB - 0.03, 0.4); l.castShadow = false; }
   for (let f = 1; f <= TOP_FLOOR; f++) {
     const y = floorY(f);
     box(W, SLAB, D, slabMat, 0, y - SLAB / 2, 0);
@@ -245,7 +247,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     if (f !== GYM_FLOOR) { plant(W / 2 - 0.75, y, -D / 2 + 0.75, 1.05); plant(W / 2 - 0.75, y, D / 2 - 0.8, 0.8); }   // 3F 角落留給器材
   }
   // ===== 左右兩座玻璃電梯（井道＋車廂＋滑門），連接 1F–4F；原本的左側樓梯已拆除 =====
-  const SHAFT_H = floorY(TOP_FLOOR) + WALL_H + 0.9;
+  const SHAFT_H = floorY(TOP_FLOOR) + FLOOR_H + 0.9;   // 電梯井道跟著屋頂樓板加高
   const shaftGlass = new THREE.MeshPhysicalMaterial({ color: 0xcfe0ff, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
   const cabFrame = std(0x4a4668, { roughness: 0.4, metalness: 0.3 });
   const cabGlass = new THREE.MeshPhysicalMaterial({ color: 0xffe7c4, transparent: true, opacity: 0.22, roughness: 0.1, depthWrite: false, side: THREE.DoubleSide });
@@ -428,7 +430,7 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     overlay.appendChild(el);
 
     const anchor = new THREE.Vector3();
-    const fig = { key, grp, slot, walker, deskSeat, loungeSeat: null, restSpot: null, restSession: 0, commuting: null, props: null, atDesk: false, want: false, busy: false, moving: false, carry: null, walk: null, floor, floorBase: floorY(floor), av: null, avSet: null, color: null, ringMat, ring, screenMat, hit, el, fx, dot, nm, st, step, anchor, status: '', shape: null, phase: Math.random() * 6 };
+    const fig = { key, grp, slot, walker, deskSeat, loungeSeat: null, restSpot: null, restSession: 0, commuting: null, pickup: null, seenWorking: false, props: null, atDesk: false, want: false, busy: false, moving: false, carry: null, walk: null, floor, floorBase: floorY(floor), av: null, avSet: null, color: null, ringMat, ring, screenMat, hit, el, fx, dot, nm, st, step, anchor, status: '', shape: null, phase: Math.random() * 6 };
     figures.set(key, fig);
     assignRest(fig); walker.position.copy(fig.loungeSeat.pos); walker.rotation.y = fig.loungeSeat.rot;
     return fig;
@@ -529,6 +531,40 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
       if (fig.commuting === p) fig.commuting = null;
       fig.moving = false;
       if (!fig.busy && fig.want !== fig.atDesk) moveTo(fig, fig.want);
+    });
+    start();
+  }
+  // 接案動線：從目前位置（座位或 3F 休息區）搭電梯到 Nori 座位前，Nori 把資料交給他，再回自己的辦公桌
+  function startPickup(a) {
+    a.pickup = 'going'; a.busy = true; a.walk = null;
+    const nori = figures.get('nori');
+    const p = (async () => {
+      if (a.commuting) await a.commuting.catch(() => { });
+      const startSeat = a.atDesk ? a.deskSeat : a.loungeSeat;
+      releaseRest(a); a.atDesk = false;
+      const fa = floorAt(a.walker.position.y + 0.1), fn = floorAt(nori.deskSeat.pos.y + 0.1);
+      const doc = makeDoc(); doc.position.set(0, 1.0, 0.42); nori.walker.add(doc);
+      const meet = seatFront(nori.deskSeat);
+      try {
+        await travel(a, fa, fn, meet, 'elevator', seatMeshes(startSeat));
+        await turnTo(a, Math.atan2(nori.walker.position.x - a.walker.position.x, nori.walker.position.z - a.walker.position.z));
+        // 交付：文件從 Nori 手上飛到同事手上
+        const wp = new THREE.Vector3(); doc.getWorldPosition(wp); nori.walker.remove(doc); scene.add(doc); doc.position.copy(wp);
+        a.walker.add(doc); a.carry = doc; doc.position.set(0, 1.0, 0.42);
+        const from = a.walker.worldToLocal(wp.clone());
+        await tween(650, (e) => { doc.position.lerpVectors(from, new THREE.Vector3(0, 1.0, 0.42), e); doc.position.y += Math.sin(e * Math.PI) * 0.3; });
+        a.el.classList.add('got'); setTimeout(() => a.el.classList.remove('got'), 2600);
+        await wait(700);
+      } finally { if (doc.parent) doc.parent.remove(doc); a.carry = null; }
+      a.pickup = 'back';
+      if (a.want) {
+        await travel(a, floorAt(a.walker.position.y + 0.1), floorAt(a.deskSeat.pos.y + 0.1), a.deskSeat.pos, 'elevator', seatMeshes(a.deskSeat), true);
+        a.walker.position.copy(a.deskSeat.pos); await turnTo(a, a.deskSeat.rot, 250); a.atDesk = true;
+      }
+    })();
+    p.catch(() => { }).finally(() => {
+      a.pickup = null; a.busy = false; a.moving = false;
+      if (a.want !== a.atDesk) moveTo(a, a.want);
     });
     start();
   }
@@ -827,7 +863,9 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
   function makeDoc() { const g = new THREE.Group(); const a = new THREE.Mesh(docGeo, docMat); a.castShadow = true; g.add(a); const b = new THREE.Mesh(paperGeo, paperMat); b.position.y = 0.035; g.add(b); g.rotation.x = -0.5; return g; }
   async function deliver(fromKey, toKey, mode = 'auto') {
     const a = figures.get(fromKey), b = figures.get(toKey);
-    if (!a || !b || a === b || a.busy || !a.av) return false;
+    if (!a || !b || a === b || !a.av) return false;
+    if (a.busy && a.pickup) { const t0 = performance.now(); while (a.busy && a.pickup && performance.now() - t0 < 90000) await wait(200); }   // 正在上樓拿資料：等他回到座位再送
+    if (a.busy) return false;
     a.busy = true; a.walk = null;
     try {
       // 正在搭電梯上下班的人，先讓他到位；收件人在哪一層就送到哪一層（例如在 3F 休息）
@@ -901,8 +939,14 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
       const sc = STATUS[status];
       fig.el.classList.toggle('stale', v.stale);
       if (status !== fig.status) { setFx(fig, status); fig.status = status; }
-      const wantDesk = status === 'working';
+      const wantDesk = status === 'working' || key === 'nori';   // Nori 永遠坐在 4F 座位等待派工
       fig.want = wantDesk;
+      // 同事狀態「變成」working：先上樓到 Nori 座位前拿資料，再回自己的座位
+      if (key !== 'nori') {
+        if (status === 'working' && !fig.seenWorking && fig.status !== '' && performance.now() - bornAt >= 4000 && !document.hidden) fig.pickup = 'pending';
+        fig.seenWorking = status === 'working';
+      }
+      if (fig.pickup === 'pending' && !fig.busy && !fig.commuting) startPickup(fig);
       if (!fig.busy && !fig.commuting && wantDesk !== fig.atDesk) moveTo(fig, wantDesk);
       fig.ringMat.color.set(sc.color);
       fig.screenMat.emissive.set(status === 'error' ? '#ff5d6c' : '#6bb4ff');
@@ -942,12 +986,12 @@ export function createOffice(container, overlay, { onSelect, avatarSet = DEFAULT
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
     const az = THREE.MathUtils.degToRad(aspect < 0.9 ? 15 : 24), polar = THREE.MathUtils.degToRad(66);
     const effW = (W + 3.6) * Math.cos(az) + D * Math.sin(az) - (aspect < 0.9 ? 0.9 : -0.6);
-    const effH = ((TOP_FLOOR - 1) * FLOOR_H + WALL_H + 0.6) * Math.sin(polar) + D * Math.cos(polar) + 2.6;
+    const effH = (TOP_FLOOR * FLOOR_H + 0.6) * Math.sin(polar) + D * Math.cos(polar) + 2.6;
     const dist = Math.max((effH / 2) / Math.tan(vfov / 2), (effW / 2) / Math.tan(hfov / 2)) + D * 0.35;
     // 依可用區域的中心偏移目標點，避免被頁首或抽屜擋住
     const shiftPx = (insets.bottom - insets.top) / 2;
     const worldPerPx = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / h;
-    const target = new THREE.Vector3(0, ((TOP_FLOOR - 1) * FLOOR_H + WALL_H) / 2 - shiftPx * worldPerPx * Math.sin(polar), 0);
+    const target = new THREE.Vector3(0, (TOP_FLOOR * FLOOR_H) / 2 - shiftPx * worldPerPx * Math.sin(polar), 0);
     const pos = new THREE.Vector3(dist * Math.sin(polar) * Math.sin(az), dist * Math.cos(polar), dist * Math.sin(polar) * Math.cos(az)).add(target);
     return { pos, target };
   }
