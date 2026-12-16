@@ -874,8 +874,10 @@ export function createOffice(container, overlay, { onSelect, onBlank, avatarSet 
   const docMat = std(0xffc861, { roughness: 0.5 }), paperMat = std(0xffffff, { roughness: 0.8 });
   function makeDoc() { const g = new THREE.Group(); const a = new THREE.Mesh(docGeo, docMat); a.castShadow = true; g.add(a); const b = new THREE.Mesh(paperGeo, paperMat); b.position.y = 0.035; g.add(b); g.rotation.x = -0.5; return g; }
   async function deliver(fromKey, toKey, mode = 'auto') {
-    const a = figures.get(fromKey), b = figures.get(toKey);
+    let a = figures.get(fromKey), b = figures.get(toKey);
     if (!a || !b || a === b || !a.av) return false;
+    // Nori 永遠坐在 4F 座位：Nori 不當送件人，改由對方送上樓給 Nori
+    if (fromKey === 'nori') { fromKey = toKey; toKey = 'nori'; a = figures.get(fromKey); b = figures.get(toKey); if (!a || !b || a === b || !a.av) return false; }
     if (a.busy && a.pickup) { const t0 = performance.now(); while (a.busy && a.pickup && performance.now() - t0 < 90000) await wait(200); }   // 正在上樓拿資料：等他回到座位再送
     if (a.busy) return false;
     a.busy = true; a.walk = null;
@@ -938,7 +940,7 @@ export function createOffice(container, overlay, { onSelect, onBlank, avatarSet 
       const fig = ensureFigure(state, key); if (!fig) continue;
       const meta = botMeta(state, key);
       const hex = lookColor(state, key);
-      const shape = meta.shape || state.looks[key]?.shape || '';   // 形狀照 App 設定（BOTS.shape）
+      const shape = meta.shape || '';   // 形狀一律照 App 設定（BOTS.shape），不受 FEED looks 影響
       if (!fig.av || fig.avSet !== currentSet || (usesShape(currentSet) && shape !== fig.shape)) {
         if (fig.av) disposeAvatar(fig.av);
         fig.av = buildAvatar(currentSet, shape); fig.slot.add(fig.av.root);

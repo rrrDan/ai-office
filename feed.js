@@ -2,13 +2,13 @@
 // 只讀取，不寫入任何訊息。
 
 export const BOTS = [
-  { key: 'nori',   name: 'Nori · CEO · 總管',            short: 'Nori',   floor: 4, color: '#3a3f4b' },
-  { key: 'meron',  name: 'Meron · 繪圖技術',              short: 'Meron',  floor: 2, color: '#13b7a2' },
-  { key: 'yuzu',   name: 'Yuzu · 桌面助理 · 排程助理',     short: 'Yuzu',   floor: 2, color: '#959595' },
-  { key: 'goya',   name: 'Goya · 高階編碼專業工程',        short: 'Goya',   floor: 2, color: '#f59312' },
-  { key: 'ichigo', name: 'Ichigo · 分析師',               short: 'Ichigo', floor: 2, color: '#fd690f' },
-  { key: 'akara',  name: 'Ume · Aqara 專案經理',           short: 'Ume',    floor: 1, color: '#1e86fc', alias: ['阿卡拉專案經理', '阿卡拉'] },   // 原「阿卡拉專案經理」改名；舊名仍對得到
-  { key: 'una',    name: 'Una · 鄰好室架構工程師',          short: 'Una',    floor: 1, color: '#d63bb0', alias: ['Ume · 鄰好室架構工程師'] }   // 舊名「Ume · 鄰好室架構工程師」也是 Una
+  { key: 'nori',   name: 'Nori · CEO · 總管',            short: 'Nori',   floor: 4, color: '#3a3f4b', shape: 'teardrop' },
+  { key: 'meron',  name: 'Meron · 繪圖技術',              short: 'Meron',  floor: 2, color: '#13b7a2', shape: 'flower' },
+  { key: 'yuzu',   name: 'Yuzu · 桌面助理 · 排程助理',     short: 'Yuzu',   floor: 2, color: '#959595', shape: 'teardrop' },
+  { key: 'goya',   name: 'Goya · 高階編碼專業工程',        short: 'Goya',   floor: 2, color: '#f59312', shape: 'clover' },
+  { key: 'ichigo', name: 'Ichigo · 分析師',               short: 'Ichigo', floor: 2, color: '#fd690f', shape: 'hex' },
+  { key: 'akara',  name: 'Ume · Aqara 專案經理',           short: 'Ume',    floor: 1, color: '#1e86fc', shape: 'sparkle', alias: ['阿卡拉專案經理', '阿卡拉'] },   // 原「阿卡拉專案經理」改名；舊名仍對得到
+  { key: 'una',    name: 'Una · 鄰好室架構工程師',          short: 'Una',    floor: 1, color: '#d63bb0', shape: 'cloud', alias: ['Ume · 鄰好室架構工程師'] }   // 舊名「Ume · 鄰好室架構工程師」也是 Una
 ];
 
 export const STATUS = {
